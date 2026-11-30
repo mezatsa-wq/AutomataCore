@@ -2,6 +2,7 @@ from coeur.tokens import Token
 
 from coeur.arbre_syntaxique import (
     Symbol,
+    CharacterClass,
     Epsilon,
     Union,
     Concat,
@@ -10,48 +11,48 @@ from coeur.arbre_syntaxique import (
     Optional,
 )
 
-from coeur.arbre_syntaxique import CharacterClass
-
 
 class Parser:
     """
-    cette analyseur Reçoit une liste de tokens et construit un AST.
+    Analyseur syntaxique.
+
+    Reçoit une liste de tokens provenant du Lexer
+    et construit un arbre syntaxique abstrait (AST).
     """
 
     def __init__(self, tokens):
-
         self.tokens = tokens
         self.position = 0
 
     def _current(self):
-        """Retourne le token courant. retourne le tokens courant pris dans laliste des tokens """
-
+        """Retourne le token courant ou None."""
         if self.position < len(self.tokens):
             return self.tokens[self.position]
-
-        return None # si il ya pas de tokens
+        return None
 
     def _advance(self):
-        """Consomme le token courant. represente le token courant et avance vers le prochain tokens"""
-
+        """Consomme le token courant et avance."""
         token = self._current()
 
         if token is not None:
             self.position += 1
 
-        return token # retourne none si le token courant est vite
+        return token
 
     def _error(self, message):
-        """Déclenche une erreur avec la position concernée."""
+        """Déclenche une erreur syntaxique avec sa position."""
 
         token = self._current()
 
         if token is not None:
             position = token.position
+
         elif self.tokens:
-            position = self.tokens[-1].position + len(
-                self.tokens[-1].value
+            position = (
+                self.tokens[-1].position
+                + len(str(self.tokens[-1].value))
             )
+
         else:
             position = 0
 
@@ -68,6 +69,7 @@ class Parser:
             token is not None
             and token.kind in {
                 "SYMBOL",
+                "CHARACTER_CLASS",
                 "EPSILON",
                 "LEFT_PAREN",
             }
@@ -105,7 +107,7 @@ class Parser:
         ):
 
             self._advance()
-           # ci dessous on verifier le caractere qui suit
+
             if not self._starts_atom():
                 self._error(
                     "Une expression est attendue après '|'."
@@ -119,9 +121,13 @@ class Parser:
 
     def _parse_concat(self):
         """
-        Analyse les concaténations explicites ou implicites.
+        Analyse les concaténations explicites et implicites.
 
-        Exemples : ab, a.b, a(b|c)
+        Exemples :
+            ab
+            a.b
+            a(b|c)
+            [a-b]b
         """
 
         node = self._parse_repetition()
@@ -130,11 +136,11 @@ class Parser:
 
             token = self._current()
 
-            # Concaténation explicite avec le point.
+            # Concaténation explicite.
             if token.kind == "CONCAT":
 
                 self._advance()
-                # si ce qui suit c'est encore un symbole
+
                 if not self._starts_atom():
                     self._error(
                         "Une expression est attendue après '.'."
@@ -156,7 +162,8 @@ class Parser:
 
     def _parse_repetition(self):
         """
-        Analyse les opérateurs *, + et ?.
+        Analyse les opérateurs de répétition :
+        *, + et ?.
         """
 
         node = self._parse_atom()
@@ -177,7 +184,7 @@ class Parser:
                 self._advance()
                 node = Optional(node)
 
-        # On refuse les répétitions successives comme a**.
+        # Refuser les répétitions successives.
         token = self._current()
 
         if token is not None and token.kind in {
@@ -194,23 +201,35 @@ class Parser:
 
     def _parse_atom(self):
         """
-        Analyser un symbole, epsilon ou un groupe parenthésé.
+        Analyse un atome :
+        - symbole ;
+        - classe de caractères ;
+        - epsilon ;
+        - expression parenthésée.
         """
 
         token = self._current()
-        if token.kind == "CHARACTER_CLASS":
-            self._advance()
-            return CharacterClass(
-                frozenset(token.value)
-            )
-        if token is None:
-            self._error("Une expression est attendue.")
 
-        # Symbole de l'alphabet.
+        # Vérifier d'abord que le token existe.
+        if token is None:
+            self._error(
+                "Une expression est attendue."
+            )
+
+        # Symbole simple.
         if token.kind == "SYMBOL":
 
             self._advance()
             return Symbol(token.value)
+
+        # Classe de caractères.
+        if token.kind == "CHARACTER_CLASS":
+
+            self._advance()
+
+            return CharacterClass(
+                frozenset(token.value)
+            )
 
         # Mot vide.
         if token.kind == "EPSILON":
@@ -218,7 +237,7 @@ class Parser:
             self._advance()
             return Epsilon()
 
-        # Expression entre parenthèses.
+        # Groupe parenthésé.
         if token.kind == "LEFT_PAREN":
 
             self._advance()

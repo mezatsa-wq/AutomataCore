@@ -1,0 +1,29 @@
+// Automate Fini Non Déterministe (Thompson)
+digraph {
+	dpi=150 nodesep=0.35 rankdir=LR ranksep=0.55
+	edge [arrowsize=0.8 fontname=Arial fontsize=11 penwidth=1.3]
+	debut [label="" height=0 shape=point style=invis width=0]
+	debut -> Q0
+	Q0 [label=Q0 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=circle width=0.65]
+	Q0 -> Q1 [label="ε"]
+	Q0 -> Q2 [label="ε"]
+	Q1 [label=Q1 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=circle width=0.65]
+	Q1 -> Q3 [label="ε"]
+	Q1 -> Q4 [label="ε"]
+	Q2 [label=Q2 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=circle width=0.65]
+	Q2 -> Q5 [label="ε"]
+	Q3 [label=Q3 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=circle width=0.65]
+	Q3 -> Q6 [label=a]
+	Q4 [label=Q4 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=circle width=0.65]
+	Q4 -> Q7 [label=b]
+	Q5 [label=Q5 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=circle width=0.65]
+	Q5 -> Q8 [label=c]
+	Q6 [label=Q6 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=circle width=0.65]
+	Q6 -> Q9 [label="ε"]
+	Q7 [label=Q7 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=circle width=0.65]
+	Q7 -> Q9 [label="ε"]
+	Q8 [label=Q8 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=doublecircle width=0.65]
+	Q9 [label=Q9 fixedsize=true fontname=Arial fontsize=11 height=0.65 penwidth=1.5 shape=circle width=0.65]
+	Q9 -> Q1 [label="ε"]
+	Q9 -> Q2 [label="ε"]
+}

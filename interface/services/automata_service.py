@@ -70,16 +70,33 @@ class AutomataService:
     def construct_all(self, alphabet, expression):
 
         required = {
-            "analyzer": self.analyzer,
-            "thompson_builder": self.thompson_builder,
-            "dfa_builder": self.dfa_builder,
+            "Analyseur": self.analyzer,
+            "Construction Thompson": self.thompson_builder,
+            "Déterminisation": self.dfa_builder,
         }
 
         for name, function in required.items():
+
             if function is None:
                 raise BackendNotConnected(
                     f"La fonction {name} n'est pas connectée."
                 )
+
+        # Normalisation des entrées
+        if not isinstance(alphabet, str):
+            alphabet = str(alphabet)
+
+        if not isinstance(expression, str):
+            expression = str(expression)
+
+        alphabet = alphabet.strip()
+        expression = expression.strip()
+
+        if not alphabet:
+            raise ValueError("L'alphabet est vide.")
+
+        if not expression:
+            raise ValueError("L'expression régulière est vide.")
 
         # Effacer les anciens résultats
         self.current_analysis = None
@@ -88,40 +105,98 @@ class AutomataService:
         self.current_automaton = None
         self.current_automaton_type = None
 
-        # 1. Vérifier l'expression régulière
-        analysis = self.analyzer(alphabet, expression)
+        # ==========================================
+        # 1. ANALYSE LEXICALE ET SYNTAXIQUE
+        # ==========================================
+
+        analyzer_name = getattr(
+            self.analyzer,
+            "__name__",
+            type(self.analyzer).__name__
+        )
+
+        print("\n===== AUTOMATACORE : APPEL ANALYSEUR =====")
+        print("Analyseur utilisé :", analyzer_name)
+        print("Alphabet transmis :", repr(alphabet))
+        print("Expression transmise :", repr(expression))
+
+        try:
+            analysis = self.analyzer(
+                alphabet,
+                expression
+            )
+
+        except Exception as error:
+
+            raise RuntimeError(
+                "Erreur lors de l'appel de l'analyseur.\n"
+                f"Analyseur : {analyzer_name}\n"
+                f"Alphabet : {alphabet!r}\n"
+                f"Expression : {expression!r}\n"
+                f"Erreur originale : {type(error).__name__}: {error}"
+            ) from error
 
         if not isinstance(analysis, AnalysisResult):
+
             raise TypeError(
-                "L'analyseur doit retourner AnalysisResult."
+                "L'analyseur doit retourner AnalysisResult.\n"
+                f"Type reçu : {type(analysis).__name__}\n"
+                f"Analyseur utilisé : {analyzer_name}"
             )
 
         if not analysis.valid:
+
+            message = analysis.message or (
+                "Expression régulière invalide."
+            )
+
             raise ValueError(
-                analysis.message or "Expression régulière invalide."
+                f"{message}\n\n"
+                "Informations sur l'appel :\n"
+                f"Analyseur : {analyzer_name}\n"
+                f"Alphabet transmis : {alphabet!r}\n"
+                f"Expression transmise : {expression!r}"
             )
 
         self.current_analysis = analysis
 
-        # 2. Construire l'AFN à partir de l'expression
-        nfa = self.thompson_builder(alphabet, expression)
+        # ==========================================
+        # 2. CONSTRUCTION DE L'AFN
+        # ==========================================
+
+        nfa = self.thompson_builder(
+            alphabet,
+            expression
+        )
 
         if not isinstance(nfa, AutomatonResult):
+
             raise TypeError(
                 "Thompson doit retourner AutomatonResult."
             )
 
         self.current_nfa = nfa
 
-        # 3. Construire l'AFD à partir de l'AFN
-        dfa = self.dfa_builder(nfa.automaton)
+        # ==========================================
+        # 3. CONSTRUCTION DE L'AFD
+        # ==========================================
+
+        dfa = self.dfa_builder(
+            nfa.automaton
+        )
 
         if not isinstance(dfa, AutomatonResult):
+
             raise TypeError(
-                "Le constructeur AFD doit retourner AutomatonResult."
+                "Le constructeur AFD doit retourner "
+                "AutomatonResult."
             )
 
         self.current_dfa = dfa
+
+        # ==========================================
+        # 4. RETOUR DU RÉSULTAT GLOBAL
+        # ==========================================
 
         return ConstructionResult(
             analysis=analysis,
@@ -140,17 +215,24 @@ class AutomataService:
             if self.current_nfa is None:
                 raise ValueError("AFN non construit.")
 
-            self.current_automaton = self.current_nfa.automaton
+            self.current_automaton = (
+                self.current_nfa.automaton
+            )
 
         elif automaton_type == "AFD":
 
             if self.current_dfa is None:
                 raise ValueError("AFD non construit.")
 
-            self.current_automaton = self.current_dfa.automaton
+            self.current_automaton = (
+                self.current_dfa.automaton
+            )
 
         else:
-            raise ValueError("Type d'automate inconnu.")
+
+            raise ValueError(
+                "Type d'automate inconnu."
+            )
 
         self.current_automaton_type = automaton_type
 
@@ -163,11 +245,14 @@ class AutomataService:
     def recognize_word(self, word):
 
         if self.current_automaton is None:
+
             raise ValueError(
-                "Construisez et sélectionnez d'abord un automate."
+                "Construisez et sélectionnez "
+                "d'abord un automate."
             )
 
         if self.recognizer is None:
+
             raise BackendNotConnected(
                 "La reconnaissance n'est pas encore connectée."
             )
@@ -178,8 +263,10 @@ class AutomataService:
         )
 
         if not isinstance(result, RecognitionResult):
+
             raise TypeError(
-                "La reconnaissance doit retourner RecognitionResult."
+                "La reconnaissance doit retourner "
+                "RecognitionResult."
             )
 
         return result

@@ -46,12 +46,10 @@ class MainWindow(QMainWindow):
 
         self.change_page("home")
 
-        self.statusBar().showMessage(
-            "AutomataCore prêt."
-        )
+        self.statusBar().showMessage("AutomataCore prêt.")
 
     # ==========================================
-    # CRÉATION DE L'INTERFACE PRINCIPALE
+    # INTERFACE
     # ==========================================
 
     def setup_ui(self):
@@ -63,19 +61,15 @@ class MainWindow(QMainWindow):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        # Barre latérale
         self.sidebar = Sidebar(self.language)
-
         main_layout.addWidget(self.sidebar)
 
-        # Zone principale
         content_container = QWidget()
 
         content_layout = QVBoxLayout(content_container)
         content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(0)
 
-        # En-tête supérieur
         self.top_header = QWidget()
         self.top_header.setObjectName("topHeader")
         self.top_header.setFixedHeight(58)
@@ -96,7 +90,6 @@ class MainWindow(QMainWindow):
 
         content_layout.addWidget(self.top_header)
 
-        # Pages
         self.pages = QStackedWidget()
 
         self.home_page = HomePage(self.language)
@@ -117,32 +110,27 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(content_container, 1)
 
     # ==========================================
-    # CONNEXION DES SIGNAUX
+    # SIGNAUX
     # ==========================================
 
     def connect_signals(self):
 
-        # Navigation
         self.sidebar.page_changed.connect(
             self.change_page
         )
 
-        # Atelier : construction
         self.workbench_page.construct_requested.connect(
             self.handle_construction
         )
 
-        # Atelier : sélection AFN / AFD
         self.workbench_page.automaton_selected.connect(
             self.handle_automaton_selection
         )
 
-        # Atelier : reconnaissance
         self.workbench_page.word_test_requested.connect(
             self.handle_word_recognition
         )
 
-        # Paramètres
         self.settings_page.theme_changed.connect(
             self.apply_theme
         )
@@ -151,12 +139,14 @@ class MainWindow(QMainWindow):
             self.apply_language
         )
 
-        # Détecter un changement de thème système en mode automatique.
         try:
+
             hints = QApplication.styleHints()
+
             hints.colorSchemeChanged.connect(
                 self.handle_system_theme_changed
             )
+
         except (AttributeError, TypeError):
             pass
 
@@ -172,7 +162,6 @@ class MainWindow(QMainWindow):
         page = self.page_widgets[page_key]
 
         self.pages.setCurrentWidget(page)
-
         self.sidebar.set_active_page(page_key)
 
         titles = {
@@ -184,29 +173,70 @@ class MainWindow(QMainWindow):
         self.header_title.setText(titles[page_key])
 
     # ==========================================
-    # CONSTRUCTION DES AUTOMATES
+    # CONSTRUCTION
     # ==========================================
 
     def handle_construction(self, alphabet, expression):
 
-        self.header_status.setText("Construction en cours...")
+        alphabet = str(alphabet).strip()
+        expression = str(expression).strip()
+
+        self.header_status.setText(
+            "Construction en cours..."
+        )
 
         try:
+
+            if not alphabet or not expression:
+
+                raise ValueError(
+                    "L'alphabet et l'expression "
+                    "ne doivent pas être vides."
+                )
+
+            # UN SEUL APPEL AU SERVICE
 
             result = automata_service.construct_all(
                 alphabet,
                 expression
             )
 
+            if result is None:
+
+                raise RuntimeError(
+                    "Le service n'a retourné aucun résultat."
+                )
+
+            if result.nfa is None or result.dfa is None:
+
+                raise RuntimeError(
+                    "La construction AFN ou AFD est incomplète."
+                )
+
+            # STOCKAGE
+
+            self.workbench_page.set_automata(
+                afn=result.nfa.automaton,
+                afd=result.dfa.automaton,
+                regex=expression
+            )
+
+            # ACTIVER LES COMMANDES DE L'INTERFACE
+
             self.workbench_page.construction_succeeded()
+
+            # AFFICHAGE ANALYSE
 
             self.workbench_page.display_analysis(
                 "Expression validée.\n"
-                "Analyse terminée.\n"
+                "Analyse lexicale et syntaxique terminée.\n"
                 "AFN et AFD construits avec succès."
             )
 
-            # Sélection initiale de l'AFN.
+            # SELECTION AFN UNE SEULE FOIS
+            # La page bloque le signal du sélecteur
+            # pendant son changement de valeur.
+
             self.handle_automaton_selection("AFN")
 
             self.header_status.setText(
@@ -228,13 +258,13 @@ class MainWindow(QMainWindow):
             )
 
             self.statusBar().showMessage(
-                "Une fonction algorithmique manque."
+                "Les algorithmes ne sont pas connectés."
             )
 
-        except Exception as error:
+        except Exception as erreur:
 
             self.workbench_page.construction_failed(
-                str(error)
+                str(erreur)
             )
 
             self.header_status.setText(
@@ -246,28 +276,35 @@ class MainWindow(QMainWindow):
             )
 
     # ==========================================
-    # SÉLECTION AFN / AFD
+    # SELECTION AFN / AFD
     # ==========================================
 
     def handle_automaton_selection(self, automaton_type):
 
         try:
 
-            automaton = automata_service.select_automaton(
+            result = automata_service.select_automaton(
                 automaton_type
             )
 
             if automaton_type == "AFN":
+
                 result = automata_service.current_nfa
+
             else:
+
                 result = automata_service.current_dfa
 
-            # Afficher les transitions.
+            if result is None:
+
+                raise ValueError(
+                    "Automate non disponible."
+                )
+
             self.workbench_page.display_transitions(
                 result.transitions
             )
 
-            # Afficher le dessin si disponible.
             if result.image_path:
 
                 self.workbench_page.display_graph_image(
@@ -278,8 +315,7 @@ class MainWindow(QMainWindow):
 
                 self.workbench_page.display_graph_message(
                     f"{automaton_type} sélectionné.\n"
-                    "Le dessin sera affiché lorsque le module "
-                    "de visualisation aura fourni son image."
+                    "Image non disponible."
                 )
 
             self.header_status.setText(
@@ -288,17 +324,21 @@ class MainWindow(QMainWindow):
 
         except Exception as error:
 
-            self.workbench_page.show_error(str(error))
+            self.workbench_page.show_error(
+                str(error)
+            )
 
     # ==========================================
-    # RECONNAISSANCE DES MOTS
+    # RECONNAISSANCE
     # ==========================================
 
     def handle_word_recognition(self, word):
 
         try:
 
-            result = automata_service.recognize_word(word)
+            result = automata_service.recognize_word(
+                word
+            )
 
             self.workbench_page.display_recognition(
                 result
@@ -310,24 +350,29 @@ class MainWindow(QMainWindow):
 
         except BackendNotConnected as error:
 
-            self.workbench_page.show_error(str(error))
+            self.workbench_page.show_error(
+                str(error)
+            )
 
         except Exception as error:
 
-            self.workbench_page.show_error(str(error))
+            self.workbench_page.show_error(
+                str(error)
+            )
 
     # ==========================================
-    # GESTION DU THÈME
+    # THEME
     # ==========================================
 
     def apply_theme(self, theme):
 
         self.theme = theme
 
-        if theme == "auto":
-            effective_theme = self.get_system_theme()
-        else:
-            effective_theme = theme
+        effective_theme = (
+            self.get_system_theme()
+            if theme == "auto"
+            else theme
+        )
 
         QApplication.instance().setStyleSheet(
             get_stylesheet(effective_theme)
@@ -353,12 +398,12 @@ class MainWindow(QMainWindow):
         except (AttributeError, TypeError):
             pass
 
-        # Solution de secours selon la palette système.
         palette = QApplication.palette()
 
         if palette.color(
             palette.ColorRole.Window
         ).lightness() < 128:
+
             return "dark"
 
         return "light"
@@ -369,7 +414,7 @@ class MainWindow(QMainWindow):
             self.apply_theme("auto")
 
     # ==========================================
-    # GESTION DE LA LANGUE
+    # LANGUE
     # ==========================================
 
     def apply_language(self, language):
@@ -385,5 +430,6 @@ class MainWindow(QMainWindow):
         for key, page in self.page_widgets.items():
 
             if page == current_page:
+
                 self.change_page(key)
                 break
